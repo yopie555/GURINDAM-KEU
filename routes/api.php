@@ -65,8 +65,11 @@ Route::prefix('v1')->group(function () {
             Route::post('/account-codes', [MasterDataController::class, 'storeAccountCode']);
             Route::put('/account-codes/{accountCode}', [MasterDataController::class, 'updateAccountCode']);
             Route::post('/programs', [MasterDataController::class, 'storeProgram']);
+            Route::put('/programs/{program}', [MasterDataController::class, 'updateProgram']);
             Route::post('/activities', [MasterDataController::class, 'storeActivity']);
+            Route::put('/activities/{activity}', [MasterDataController::class, 'updateActivity']);
             Route::post('/sub-activities', [MasterDataController::class, 'storeSubActivity']);
+            Route::put('/sub-activities/{subActivity}', [MasterDataController::class, 'updateSubActivity']);
         });
 
         // Budgets
@@ -94,11 +97,15 @@ Route::prefix('v1')->group(function () {
         // Revenue, Expenditure, Financing
         Route::middleware('permission:realization.view')->group(function () {
             Route::get('/revenues/targets', [FinanceSummaryController::class, 'revenueTargets']);
+            Route::post('/revenues/targets', [FinanceSummaryController::class, 'storeRevenueTarget'])->middleware('permission:realization.manage');
             Route::get('/revenues/realizations', [FinanceSummaryController::class, 'revenueRealizations']);
+            Route::post('/revenues/realizations', [FinanceSummaryController::class, 'storeRevenueRealization'])->middleware('permission:realization.manage');
             Route::get('/revenues/summary', [FinanceSummaryController::class, 'revenueSummary']);
             Route::get('/expenditures/summary', [FinanceSummaryController::class, 'expenditureSummary']);
             Route::get('/expenditures/by-opd', [FinanceSummaryController::class, 'expenditureByOpd']);
             Route::get('/financing/summary', [FinanceSummaryController::class, 'financingSummary']);
+            Route::post('/financing', [FinanceSummaryController::class, 'storeFinancing'])->middleware('permission:realization.manage');
+            Route::put('/financing/{financingDetail}', [FinanceSummaryController::class, 'updateFinancing'])->middleware('permission:realization.manage');
         });
 
         // Dashboard & Analytics
@@ -147,12 +154,16 @@ Route::prefix('v1')->group(function () {
 
         // Audit Logs & Administration
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->middleware('permission:audit.view');
+        Route::get('/audit-logs/export', [AuditLogController::class, 'export'])->middleware('permission:audit.view');
         Route::middleware('permission:user.manage')->group(function () {
             Route::get('/users', [UserManagementController::class, 'indexUsers']);
             Route::post('/users', [UserManagementController::class, 'storeUser']);
             Route::put('/users/{user}', [UserManagementController::class, 'updateUser']);
             Route::get('/roles', [UserManagementController::class, 'roles']);
             Route::get('/permissions', [UserManagementController::class, 'permissions']);
+        });
+        Route::middleware('permission:roles.manage')->group(function () {
+            Route::post('/roles', [UserManagementController::class, 'storeRole']);
             Route::put('/roles/{role}/permissions', [UserManagementController::class, 'updateRolePermissions']);
         });
         Route::get('/settings', [UserManagementController::class, 'settings'])->middleware('permission:settings.manage');

@@ -12,6 +12,7 @@ use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
@@ -22,6 +23,7 @@ class UserManagementController extends Controller
         $perPage = min(max($request->integer('per_page', 20), 1), 100);
         $users = User::query()
             ->with(['roles:id,name,display_name', 'opds:id,code,name'])
+            ->when($request->filled('role'), fn ($q) => $q->whereHas('roles', fn ($r) => $r->where('name', $request->string('role'))))
             ->when($request->filled('search'), function ($q) use ($request) {
                 $s = '%'.$request->string('search').'%';
                 $q->where(fn ($sub) => $sub->where('name', 'ilike', $s)->orWhere('email', 'ilike', $s));
@@ -77,6 +79,13 @@ class UserManagementController extends Controller
             'opd_ids.*' => ['uuid', 'exists:opd,id'],
         ]);
 
+        // Prevent self-deactivation lock-out (Sprint 0 #9)
+        if ($request->user()->id === $user->id && array_key_exists('is_active', $data) && ! $data['is_active']) {
+            return ApiResponse::error('Anda tidak dapat menonaktifkan akun yang sedang Anda gunakan.', 422, [
+                'is_active' => ['Akun yang sedang login tidak dapat dinonaktifkan sendiri.'],
+            ]);
+        }
+
         $before = [
             'name' => $user->name,
             'email' => $user->email,
@@ -116,6 +125,34 @@ class UserManagementController extends Controller
         return ApiResponse::success(Role::with('permissions:id,name,group_name,description')->orderBy('name')->get(), 'Daftar peran berhasil diambil');
     }
 
+    public function storeRole(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'display_name' => ['required', 'string', 'max:120'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'permission_ids' => ['array'],
+            'permission_ids.*' => ['uuid', 'exists:permissions,id'],
+        ]);
+
+        $slug = Str::slug($data['display_name'], '_');
+        if (Role::where('name', $slug)->exists()) {
+            return ApiResponse::error('Peran dengan nama tersebut sudah terdaftar.', 422, [
+                'display_name' => ['Nama peran sudah digunakan.'],
+            ]);
+        }
+
+        $role = Role::create([
+            'name' => $slug,
+            'display_name' => $data['display_name'],
+            'description' => $data['description'] ?? null,
+        ]);
+        $role->permissions()->sync($data['permission_ids'] ?? []);
+
+        AuditLogger::log('ROLE_CREATED', 'Role', $role->id, null, $role->toArray(), null, $request->user());
+
+        return ApiResponse::success($role->load('permissions'), 'Peran baru berhasil dibuat', 201);
+    }
+
     public function permissions(): JsonResponse
     {
         return ApiResponse::success(Permission::orderBy('group_name')->orderBy('name')->get(), 'Daftar permission berhasil diambil');
@@ -124,11 +161,16 @@ class UserManagementController extends Controller
     public function updateRolePermissions(Request $request, Role $role): JsonResponse
     {
         $data = $request->validate([
+            'display_name' => ['sometimes', 'string', 'max:120'],
+            'description' => ['nullable', 'string', 'max:500'],
             'permission_ids' => ['required', 'array'],
             'permission_ids.*' => ['uuid', 'exists:permissions,id'],
         ]);
 
         $before = $role->permissions()->pluck('permissions.id')->all();
+        if (isset($data['display_name']) || array_key_exists('description', $data)) {
+            $role->update(collect($data)->only(['display_name', 'description'])->all());
+        }
         $role->permissions()->sync($data['permission_ids']);
 
         AuditLogger::log('ROLE_PERMISSIONS_UPDATED', 'Role', $role->id, ['permission_ids' => $before], ['permission_ids' => $data['permission_ids']], null, $request->user());

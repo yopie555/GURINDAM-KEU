@@ -34,9 +34,13 @@ echo "[GURINDAM-KEU] Running migrations..."
 php artisan migrate --force
 
 if [ "${AUTO_SEED_SIMULATION:-false}" = "true" ]; then
-    USER_COUNT=$(php artisan tinker --execute='echo \App\Models\User::count();' 2>/dev/null | tr -dc '0-9' || echo "1")
-    if [ "${USER_COUNT:-1}" = "0" ]; then
-        echo "[GURINDAM-KEU] Empty database detected; running SimulationSeeder..."
+    NEEDS_SEED=$(php artisan tinker --execute='
+        $users = \App\Models\User::count();
+        $ver = \App\Models\SystemSetting::getValue("simulation_seed_version");
+        echo ($users === 0 || ($ver["version"] ?? 0) < 2) ? "yes" : "no";
+    ' 2>/dev/null | tail -n 1 || echo "no")
+    if [ "${NEEDS_SEED}" = "yes" ]; then
+        echo "[GURINDAM-KEU] Seeding / upgrading Kota Tanjungpinang simulation dataset..."
         php artisan db:seed --force
     fi
 fi

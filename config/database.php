@@ -96,6 +96,7 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'search_path' => 'public,staging,analytics',
+            'timezone' => env('DB_TIMEZONE', 'Asia/Jakarta'),
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 

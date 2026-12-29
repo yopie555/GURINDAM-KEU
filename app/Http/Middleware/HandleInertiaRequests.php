@@ -20,7 +20,7 @@ class HandleInertiaRequests extends Middleware
         $user = $request->user();
         $region = null;
         try {
-            $region = Region::first(['id', 'code', 'name', 'province_name']);
+            $region = Region::first(['id', 'code', 'name', 'province_name', 'address']);
         } catch (\Throwable) {
             // Safe fallback before migrations/seeding
         }
@@ -43,6 +43,7 @@ class HandleInertiaRequests extends Middleware
             'app' => [
                 'name' => config('app.name', 'GURINDAM-KEU'),
                 'simulation_mode' => (bool) env('APP_SIMULATION_MODE', true),
+                'is_local' => app()->isLocal(),
                 'timezone' => config('app.timezone', 'Asia/Jakarta'),
                 'region' => $region,
             ],

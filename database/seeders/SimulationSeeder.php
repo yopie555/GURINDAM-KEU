@@ -8,6 +8,9 @@ use App\Domain\Budget\Models\BudgetVersion;
 use App\Domain\Financing\Models\FinancingDetail;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Import\Models\DataSource;
+use App\Domain\Import\Models\ImportApproval;
+use App\Domain\Import\Models\ImportBatch;
+use App\Domain\Import\Models\ImportRow;
 use App\Domain\Master\Models\AccountCode;
 use App\Domain\Master\Models\FiscalYear;
 use App\Domain\Master\Models\Region;
@@ -16,6 +19,7 @@ use App\Domain\Organization\Models\Opd;
 use App\Domain\Organization\Models\Program;
 use App\Domain\Organization\Models\SubActivity;
 use App\Domain\Publication\Models\Publication;
+use App\Domain\Publication\Models\PublicDocument;
 use App\Domain\Publication\Services\PublicationService;
 use App\Domain\Realization\Models\Realization;
 use App\Models\SystemSetting;
@@ -23,6 +27,7 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class SimulationSeeder extends Seeder
@@ -31,16 +36,28 @@ class SimulationSeeder extends Seeder
     {
         $now = now('Asia/Jakarta');
 
-        // 1. Region (1 Pemda)
-        $region = Region::firstOrCreate(
-            ['code' => '21.00'],
-            [
-                'name' => 'Pemerintah Provinsi Kepulauan Gurindam (DATA SIMULASI)',
-                'province_name' => 'Kepulauan Gurindam',
-                'address' => 'Jl. Sultan Mahmud Riayat Syah No. 1, Pusat Pemerintahan (Simulasi)',
-                'website' => 'https://gurindam-keu.simulasi.go.id',
-            ]
-        );
+        // 1. Region (1 Pemda — Kota Tanjungpinang)
+        $oldRegion = Region::where('code', '21.00')->first();
+        if ($oldRegion) {
+            $oldRegion->update([
+                'code' => '21.72',
+                'name' => 'Pemerintah Kota Tanjungpinang (DATA SIMULASI)',
+                'province_name' => 'Kepulauan Riau',
+                'address' => 'Jl. Daeng Marewa, Senggarang, Kota Tanjungpinang, Kepulauan Riau',
+                'website' => 'https://tanjungpinangkota.go.id',
+            ]);
+            $region = $oldRegion->fresh();
+        } else {
+            $region = Region::updateOrCreate(
+                ['code' => '21.72'],
+                [
+                    'name' => 'Pemerintah Kota Tanjungpinang (DATA SIMULASI)',
+                    'province_name' => 'Kepulauan Riau',
+                    'address' => 'Jl. Daeng Marewa, Senggarang, Kota Tanjungpinang, Kepulauan Riau',
+                    'website' => 'https://tanjungpinangkota.go.id',
+                ]
+            );
+        }
 
         // 2. Fiscal Years (3 years)
         $yearsData = [
@@ -64,38 +81,38 @@ class SimulationSeeder extends Seeder
         }
         $primarySource = $sources[0];
 
-        // 4. OPDs (30 OPDs)
+        // 4. OPDs (30 OPDs Kota Tanjungpinang)
         $opdNames = [
-            ['1.01.01', 'Dinas Pendidikan dan Kebudayaan', 'Disdikbud'],
-            ['1.02.01', 'Dinas Kesehatan', 'Dinkes'],
+            ['1.01.01', 'Dinas Pendidikan', 'Disdik'],
+            ['1.02.01', 'Dinas Kesehatan, Pengendalian Penduduk dan KB', 'Dinkes P2KB'],
             ['1.03.01', 'Dinas Pekerjaan Umum dan Penataan Ruang', 'DPUPR'],
-            ['1.04.01', 'Dinas Perumahan dan Kawasan Permukiman', 'Disperkim'],
-            ['1.05.01', 'Satuan Polisi Pamong Praja', 'Satpol PP'],
+            ['1.04.01', 'Dinas Perumahan Rakyat, Kawasan Permukiman dan Pertamanan', 'Perkim'],
+            ['1.05.01', 'Satuan Polisi Pamong Praja dan Penanggulangan Kebakaran', 'Satpol PP'],
             ['1.06.01', 'Dinas Sosial', 'Dinsos'],
-            ['2.07.01', 'Dinas Tenaga Kerja dan Transmigrasi', 'Disnakertrans'],
-            ['2.08.01', 'Dinas Pemberdayaan Perempuan dan Perlindungan Anak', 'DP3A'],
-            ['2.09.01', 'Dinas Ketahanan Pangan dan Pertanian', 'DKPP'],
-            ['2.11.01', 'Dinas Lingkungan Hidup dan Kehutanan', 'DLHK'],
+            ['2.07.01', 'Dinas Tenaga Kerja, Koperasi dan Usaha Mikro', 'Disnakerkop'],
+            ['2.08.01', 'Dinas Pemberdayaan Perempuan, Perlindungan Anak dan Pemberdayaan Masyarakat', 'DP3APM'],
+            ['2.09.01', 'Dinas Pertanian, Pangan dan Perikanan', 'DPPP'],
+            ['2.11.01', 'Dinas Lingkungan Hidup', 'DLH'],
             ['2.12.01', 'Dinas Kependudukan dan Pencatatan Sipil', 'Disdukcapil'],
-            ['2.13.01', 'Dinas Pemberdayaan Masyarakat dan Desa', 'DPMD'],
             ['2.15.01', 'Dinas Perhubungan', 'Dishub'],
             ['2.16.01', 'Dinas Komunikasi dan Informatika', 'Diskominfo'],
-            ['2.17.01', 'Dinas Koperasi, Usaha Kecil dan Menengah', 'Diskop UKM'],
             ['2.18.01', 'Dinas Penanaman Modal dan PTSP', 'DPMPTSP'],
             ['2.19.01', 'Dinas Kepemudaan dan Olahraga', 'Dispora'],
             ['2.22.01', 'Dinas Kebudayaan dan Pariwisata', 'Disbudpar'],
             ['2.23.01', 'Dinas Perpustakaan dan Kearsipan', 'Dispusip'],
-            ['3.25.01', 'Dinas Kelautan dan Perikanan', 'DKP'],
-            ['3.30.01', 'Dinas Perindustrian dan Perdagangan', 'Disperindag'],
-            ['3.31.01', 'Dinas Energi dan Sumber Daya Mineral', 'DESDM'],
+            ['3.30.01', 'Dinas Perdagangan dan Perindustrian', 'Disperdagin'],
             ['4.01.01', 'Sekretariat Daerah', 'Setda'],
             ['4.02.01', 'Sekretariat DPRD', 'Setwan'],
-            ['5.01.01', 'Badan Perencanaan Pembangunan Daerah', 'Bappeda'],
+            ['5.01.01', 'Badan Perencanaan Pembangunan, Riset dan Inovasi Daerah', 'Bapperida'],
             ['5.02.01', 'Badan Pengelola Keuangan dan Aset Daerah', 'BPKAD'],
-            ['5.02.02', 'Badan Pendapatan Daerah', 'Bapenda'],
+            ['5.02.02', 'Badan Pengelolaan Pajak dan Retribusi Daerah', 'BPPRD'],
             ['5.03.01', 'Badan Kepegawaian dan Pengembangan SDM', 'BKPSDM'],
             ['6.01.01', 'Inspektorat Daerah', 'Inspektorat'],
             ['7.01.01', 'Badan Penanggulangan Bencana Daerah', 'BPBD'],
+            ['8.01.01', 'Kecamatan Tanjungpinang Kota', 'Kec. Tpi Kota'],
+            ['8.01.02', 'Kecamatan Tanjungpinang Barat', 'Kec. Tpi Barat'],
+            ['8.01.03', 'Kecamatan Tanjungpinang Timur', 'Kec. Tpi Timur'],
+            ['8.01.04', 'Kecamatan Bukit Bestari', 'Kec. Bukit Bestari'],
         ];
 
         $opds = [];
@@ -112,14 +129,13 @@ class SimulationSeeder extends Seeder
         }
 
         // 5. Account Codes (300 total)
-        // 40 Revenue, 240 Expenditure, 10 Financing Receipt, 10 Financing Expenditure
         $revenueAccounts = [];
         $expenditureAccounts = [];
         $financingReceiptAccounts = [];
         $financingExpAccounts = [];
 
         $revPrefixes = ['4.1.01', '4.1.02', '4.1.03', '4.1.04', '4.2.01', '4.2.02', '4.3.01', '4.3.03'];
-        $revLabels = ['Pajak Daerah', 'Retribusi Daerah', 'Hasil Kekayaan Daerah', 'Lain-lain PAD Sah', 'Transfer Pemerintah Pusat', 'Transfer Antar Daerah', 'Pendapatan Hibah', 'Lain-lain Pendapatan'];
+        $revLabels = ['Pajak Daerah', 'Retribusi Daerah', 'Hasil Pengelolaan Kekayaan Daerah', 'Lain-lain PAD Sah', 'Dana Perimbangan Pusat', 'Transfer Antar Daerah', 'Pendapatan Hibah', 'Lain-lain Pendapatan Daerah'];
         for ($i = 0; $i < 40; $i++) {
             $grp = $i % count($revPrefixes);
             $code = sprintf('%s.%02d.%03d', $revPrefixes[$grp], intdiv($i, 8) + 1, $i + 1);
@@ -138,7 +154,7 @@ class SimulationSeeder extends Seeder
         $expLabels = [
             'Belanja Pegawai', 'Belanja Barang dan Jasa', 'Belanja Hibah', 'Belanja Bantuan Sosial',
             'Belanja Modal Tanah', 'Belanja Modal Peralatan dan Mesin', 'Belanja Modal Gedung dan Bangunan',
-            'Belanja Modal Jalan, Jaringan, dan Irigasi', 'Belanja Tidak Terduga', 'Belanja Transfer Bantuan Keuangan',
+            'Belanja Modal Jalan, Jaringan, dan Irigasi', 'Belanja Tidak Terduga', 'Belanja Bantuan Keuangan',
         ];
         for ($i = 0; $i < 240; $i++) {
             $grp = $i % count($expPrefixes);
@@ -159,7 +175,7 @@ class SimulationSeeder extends Seeder
             $financingReceiptAccounts[] = AccountCode::updateOrCreate(
                 ['code' => $code, 'valid_from' => '2024-01-01'],
                 [
-                    'name' => 'Penerimaan Pembiayaan SiLPA / Pinjaman — '.($i + 1),
+                    'name' => 'Penerimaan Pembiayaan SiLPA / Pencairan Dana — '.($i + 1),
                     'level' => 4,
                     'category' => AccountCode::CATEGORY_FINANCING_RECEIPT,
                     'is_active' => true,
@@ -172,7 +188,7 @@ class SimulationSeeder extends Seeder
             $financingExpAccounts[] = AccountCode::updateOrCreate(
                 ['code' => $code, 'valid_from' => '2024-01-01'],
                 [
-                    'name' => 'Pengeluaran Pembiayaan Penyertaan Modal / Cicilan — '.($i + 1),
+                    'name' => 'Pengeluaran Pembiayaan Penyertaan Modal / Pokok Utang — '.($i + 1),
                     'level' => 4,
                     'category' => AccountCode::CATEGORY_FINANCING_EXPENDITURE,
                     'is_active' => true,
@@ -180,7 +196,7 @@ class SimulationSeeder extends Seeder
             );
         }
 
-        // 6. Programs (60), Activities (120), Sub-Activities (240) for active year 2026
+        // 6. Programs (60), Activities (120), Sub-Activities (240)
         $fy2026 = $fiscalYears[2026];
         $subActivitiesByOpd = [];
         for ($p = 0; $p < 60; $p++) {
@@ -254,7 +270,7 @@ class SimulationSeeder extends Seeder
         $roles = Role::all()->keyBy('name');
         $demoUsers = [
             ['Super Admin Gurindam', 'superadmin@gurindam.go.id', Role::SUPER_ADMIN, []],
-            ['Admin BPKAD Utama', 'admin.bpkad@gurindam.go.id', Role::ADMIN_BPKAD, []],
+            ['Admin BPKAD Tanjungpinang', 'admin.bpkad@gurindam.go.id', Role::ADMIN_BPKAD, []],
             ['Operator BPKAD 1', 'operator.bpkad1@gurindam.go.id', Role::OPERATOR_BPKAD, []],
             ['Operator BPKAD 2', 'operator.bpkad2@gurindam.go.id', Role::OPERATOR_BPKAD, []],
             ['Verifikator Anggaran 1', 'verifikator1@gurindam.go.id', Role::VERIFIKATOR, []],
@@ -295,14 +311,23 @@ class SimulationSeeder extends Seeder
         $verifikator = $seededUsers['verifikator1@gurindam.go.id'];
         $opBpkad = $seededUsers['operator.bpkad1@gurindam.go.id'];
 
-        // Skip re-seeding heavy financial rows if already populated at scale
-        if (DB::table('budget_details')->count() >= 3000 && DB::table('realization_details')->count() >= 10000) {
+        // Detect if we already seeded balanced v2 scale (Rp 1.2T+ expenditure & ~Rp 1.2T revenue)
+        $alreadyBalanced = DB::table('budget_details')->count() >= 3000
+            && DB::table('realization_details')->count() >= 10000
+            && SystemSetting::getValue('simulation_seed_version') === ['version' => 2];
+
+        if ($alreadyBalanced) {
             return;
         }
 
-        // Clean existing simulation finance rows before inserting exact baseline counts
+        // Clean existing simulation finance & publication rows before inserting balanced Kota APBD scale
+        DB::table('public_documents')->delete();
+        DB::table('publication_items')->delete();
+        DB::table('publications')->delete();
+        DB::table('realization_corrections')->delete();
         DB::table('realization_details')->delete();
         DB::table('realizations')->delete();
+        DB::table('budget_revisions')->delete();
         DB::table('budget_details')->delete();
         DB::table('budgets')->delete();
         DB::table('revenue_realizations')->delete();
@@ -310,14 +335,7 @@ class SimulationSeeder extends Seeder
         DB::table('financing_details')->delete();
 
         // 9. Budgets & 3,000 Budget Details across 6 versions x 30 OPDs = 180 headers
-        // Target exact 3,000 budget details:
-        // - 2026 Perubahan: 18 details/OPD = 540
-        // - 2026 Murni: 16 details/OPD = 480
-        // - 2025 Perubahan: 17 details/OPD = 510
-        // - 2025 Murni: 16 details/OPD = 480
-        // - 2024 Perubahan: 17 details/OPD = 510
-        // - 2024 Murni: 16 details/OPD = 480
-        // Total = 3,000 budget_details!
+        // Balanced Kota Tanjungpinang APBD scale: ~Rp 1,18 T (2024), ~Rp 1,26 T (2025), ~Rp 1,35 T (2026)
         $versionDetailCounts = [
             2026 => ['perubahan' => 18, 'murni' => 16],
             2025 => ['perubahan' => 17, 'murni' => 16],
@@ -325,10 +343,16 @@ class SimulationSeeder extends Seeder
         ];
 
         $budgetDetailChunks = [];
-        $budgetDetailsIndexByFyOpd = []; // for linking realizations to budget_detail_id on 2026/2025/2024
+        $budgetDetailsIndexByFyOpd = [];
         $expCount = count($expenditureAccounts);
 
         foreach ($fiscalYears as $yr => $fy) {
+            $yearScale = match ($yr) {
+                2024 => 0.88,
+                2025 => 0.94,
+                default => 1.00,
+            };
+
             foreach (['murni', 'perubahan'] as $vKey) {
                 $bv = $budgetVersions[$yr][$vKey];
                 $detailPerOpd = $versionDetailCounts[$yr][$vKey];
@@ -337,15 +361,17 @@ class SimulationSeeder extends Seeder
                     $budgetId = (string) Str::uuid();
                     $totalOpdBudget = '0.00';
                     $subs = $subActivitiesByOpd[$opd->id] ?? [];
+                    // Realistic OPD size weight: Disdik/Dinkes/DPUPR larger than Kecamatan
+                    $opdWeight = $opdIdx < 4 ? 1.55 : ($opdIdx < 18 ? 1.05 : 0.72);
 
                     for ($d = 0; $d < $detailPerOpd; $d++) {
                         $ac = $expenditureAccounts[($opdIdx * 7 + $d * 3) % $expCount];
-                        // Deterministic realistic amounts (millions to billions IDR)
-                        $baseMillions = 180 + (($opdIdx * 13 + $d * 19 + ($yr - 2023) * 25) % 900);
+                        // ~2.35B average per detail -> ~1.27T total for 540 details in 2026
+                        $baseMillions = (1200 + (($opdIdx * 210 + $d * 175 + ($yr - 2023) * 80) % 2400)) * $opdWeight * $yearScale;
                         if ($vKey === 'perubahan') {
-                            $baseMillions = (int) round($baseMillions * 1.08);
+                            $baseMillions *= 1.07;
                         }
-                        $amount = number_format($baseMillions * 1000000, 2, '.', '');
+                        $amount = number_format(round($baseMillions) * 1000000, 2, '.', '');
                         $totalOpdBudget = bcadd($totalOpdBudget, $amount, 2);
 
                         $subMap = $subs ? $subs[$d % count($subs)] : null;
@@ -395,12 +421,15 @@ class SimulationSeeder extends Seeder
         }
 
         // 10. Realizations & 10,000 Realization Details across 2024, 2025, 2026
-        // 30 OPDs * 12 months * 3 years = 1,080 monthly headers
-        // Distribute exactly 10,000 realization detail rows:
-        // - 2026 (12 months * 30 OPDs = 360 headers) -> 12 rows/header = 4,320 rows
-        // - 2025 (12 months * 30 OPDs = 360 headers) -> 9 rows/header = 3,240 rows
-        // - 2024 (12 months * 30 OPDs = 360 headers) -> 6 rows/header = 2,160 rows
-        // Plus +280 rows on 2026 month 12 across first 28 OPDs (10 extra each) -> 4,320 + 3,240 + 2,160 + 280 = 10,000 rows!
+        // Realistic seasonal absorption curve summing to ~74% (2026), ~86% (2025), ~91% (2024)
+        $monthlyWeights = [
+            1 => 0.032, 2 => 0.041, 3 => 0.055,
+            4 => 0.064, 5 => 0.072, 6 => 0.088,
+            7 => 0.081, 8 => 0.094, 9 => 0.105,
+            10 => 0.112, 11 => 0.124, 12 => 0.132,
+        ]; // sum = 1.000
+        $annualAbsorption = [2024 => 0.91, 2025 => 0.86, 2026 => 0.74];
+
         $realHeaders = [];
         $realDetailChunks = [];
         $rowsPerHeader = [2026 => 12, 2025 => 9, 2024 => 6];
@@ -415,24 +444,19 @@ class SimulationSeeder extends Seeder
                         $countForHeader += 10;
                     }
 
+                    // Vary OPD performance between ~55% and ~92% so Top-10 & ranking are realistic
+                    $opdEfficiency = 0.78 + (($opdIdx * 7) % 35) / 100 - 0.15; // ~0.63 .. ~0.97
+                    $opdAnnualBudget = array_reduce($bdList, fn ($c, $item) => bcadd($c, $item['amount'], 2), '0.00');
+                    $targetMonthTotal = (float) $opdAnnualBudget * $annualAbsorption[$yr] * $monthlyWeights[$m] * $opdEfficiency;
+
                     $headerTotal = '0.00';
-                    // Seasonal absorption curve: higher in Q3-Q4, moderate in Q1-Q2
-                    $monthFactor = match (true) {
-                        $m <= 3 => 0.045,
-                        $m <= 6 => 0.065,
-                        $m <= 9 => 0.085,
-                        default => 0.110,
-                    };
-                    if ($yr === 2026) {
-                        $monthFactor *= 0.88; // ~68-78% annual realization for active year
-                    } elseif ($yr === 2025) {
-                        $monthFactor *= 0.94;
-                    }
+                    $perRowBase = $targetMonthTotal / $countForHeader;
 
                     for ($k = 0; $k < $countForHeader; $k++) {
                         $bdItem = $bdList[$k % count($bdList)];
-                        $baseMonthly = (float) $bdItem['amount'] * $monthFactor / max(1, $countForHeader / 10);
-                        $amtStr = number_format(max(1500000, round($baseMonthly / 1000) * 1000), 2, '.', '');
+                        $jitter = 0.85 + (($k * 13 + $opdIdx) % 30) / 100;
+                        $amtNum = max(2500000, round(($perRowBase * $jitter) / 1000) * 1000);
+                        $amtStr = number_format($amtNum, 2, '.', '');
                         $headerTotal = bcadd($headerTotal, $amtStr, 2);
 
                         $realDetailChunks[] = [
@@ -474,32 +498,54 @@ class SimulationSeeder extends Seeder
             DB::table('realization_details')->insert($chunk);
         }
 
-        // 11. Revenue Targets & Revenue Realizations (attributed to Bapenda / BPKAD)
-        $bapenda = collect($opds)->firstWhere('code', '5.02.02') ?? $opds[0];
+        // 11. Revenue Targets & Revenue Realizations (~Rp 1.15T–1.30T matching APBD expenditure scale!)
+        $bpprd = collect($opds)->firstWhere('code', '5.02.02') ?? $opds[0];
         $revTargets = [];
         $revReals = [];
+        // Seasonal revenue curve (not flat!)
+        $revMonthlyWeights = [
+            1 => 0.048, 2 => 0.056, 3 => 0.074,
+            4 => 0.082, 5 => 0.079, 6 => 0.095,
+            7 => 0.086, 8 => 0.098, 9 => 0.092,
+            10 => 0.096, 11 => 0.099, 12 => 0.095,
+        ];
+
         foreach ($fiscalYears as $yr => $fy) {
             $bv = $budgetVersions[$yr]['perubahan'];
+            $yrRevScale = match ($yr) {
+                2024 => 0.87,
+                2025 => 0.93,
+                default => 1.00,
+            };
+            $yrRevAchievement = match ($yr) {
+                2024 => 0.96,
+                2025 => 0.91,
+                default => 0.82,
+            };
+
             foreach ($revenueAccounts as $idx => $ac) {
-                $targetAmt = number_format((25000 + (($idx * 4100 + ($yr - 2024) * 3500) % 95000)) * 1000000, 2, '.', '');
+                // ~31B avg * 40 accounts = ~1.24T total revenue target in 2026
+                $targetMillions = round((18000 + (($idx * 2350) % 27000)) * $yrRevScale);
+                $targetAmt = number_format($targetMillions * 1000000, 2, '.', '');
                 $revTargets[] = [
                     'id' => (string) Str::uuid(),
                     'fiscal_year_id' => $fy->id,
                     'budget_version_id' => $bv->id,
                     'account_code_id' => $ac->id,
-                    'opd_id' => $bapenda->id,
+                    'opd_id' => $bpprd->id,
                     'amount' => $targetAmt,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];
 
                 for ($m = 1; $m <= 12; $m++) {
-                    $ratio = $yr === 2026 ? 0.068 : 0.081;
-                    $realAmt = number_format(round((float) $targetAmt * $ratio / 1000) * 1000, 2, '.', '');
+                    $accJitter = 0.90 + (($idx + $m) % 20) / 100;
+                    $realAmtNum = round(((float) $targetAmt * $yrRevAchievement * $revMonthlyWeights[$m] * $accJitter) / 1000) * 1000;
+                    $realAmt = number_format($realAmtNum, 2, '.', '');
                     $revReals[] = [
                         'id' => (string) Str::uuid(),
                         'fiscal_year_id' => $fy->id,
-                        'opd_id' => $bapenda->id,
+                        'opd_id' => $bpprd->id,
                         'period_year' => $yr,
                         'period_month' => $m,
                         'account_code_id' => $ac->id,
@@ -519,13 +565,13 @@ class SimulationSeeder extends Seeder
             DB::table('revenue_realizations')->insert($chunk);
         }
 
-        // 12. Financing Details
+        // 12. Financing Details (realistic municipal SiLPA & equity participation ~Rp 45-65 M)
         $finRows = [];
         foreach ($fiscalYears as $yr => $fy) {
             $bv = $budgetVersions[$yr]['perubahan'];
             foreach ($financingReceiptAccounts as $idx => $ac) {
-                $bAmt = number_format((12000 + $idx * 2500) * 1000000, 2, '.', '');
-                $rAmt = number_format((11500 + $idx * 2400) * 1000000, 2, '.', '');
+                $bAmt = number_format((4500 + $idx * 650) * 1000000, 2, '.', '');
+                $rAmt = number_format((4300 + $idx * 610) * 1000000, 2, '.', '');
                 $finRows[] = [
                     'id' => (string) Str::uuid(),
                     'fiscal_year_id' => $fy->id,
@@ -541,8 +587,8 @@ class SimulationSeeder extends Seeder
                 ];
             }
             foreach ($financingExpAccounts as $idx => $ac) {
-                $bAmt = number_format((6500 + $idx * 1200) * 1000000, 2, '.', '');
-                $rAmt = number_format((5800 + $idx * 1100) * 1000000, 2, '.', '');
+                $bAmt = number_format((1500 + $idx * 250) * 1000000, 2, '.', '');
+                $rAmt = number_format((1300 + $idx * 220) * 1000000, 2, '.', '');
                 $finRows[] = [
                     'id' => (string) Str::uuid(),
                     'fiscal_year_id' => $fy->id,
@@ -560,20 +606,92 @@ class SimulationSeeder extends Seeder
         }
         DB::table('financing_details')->insert($finRows);
 
-        // 13. Refresh analytics materialized views & publish initial 2026 Public Snapshot
+        // 13. Seed 1 clean POSTED ImportBatch example so Import history shows a successful flow
+        if (ImportBatch::count() === 0) {
+            $sampleCsv = "opd_code,period_month,account_code,transaction_ref,transaction_date,description,amount\n"
+                ."1.01.01,1,5.1.01.01.001,SP2D-SIM-DEMO-01,2026-01-20,Belanja Gaji Januari (Simulasi),45000000.00\n";
+            Storage::disk('local')->put('imports/sample-simulasi-2026.csv', $sampleCsv);
+
+            $batch = ImportBatch::create([
+                'source_id' => $primarySource->id,
+                'fiscal_year_id' => $fy2026->id,
+                'opd_id' => $opds[0]->id,
+                'data_type' => ImportBatch::TYPE_REALIZATION,
+                'original_filename' => 'realisasi-januari-disdik-simulasi.csv',
+                'file_path' => 'imports/sample-simulasi-2026.csv',
+                'file_hash' => hash('sha256', $sampleCsv),
+                'file_size' => strlen($sampleCsv),
+                'column_mapping' => [
+                    'opd_code' => 'opd_code',
+                    'period_month' => 'period_month',
+                    'account_code' => 'account_code',
+                    'transaction_ref' => 'transaction_ref',
+                    'transaction_date' => 'transaction_date',
+                    'description' => 'description',
+                    'amount' => 'amount',
+                ],
+                'status' => ImportBatch::STATUS_POSTED,
+                'total_rows' => 1,
+                'valid_rows' => 1,
+                'warning_rows' => 0,
+                'error_rows' => 0,
+                'uploaded_by' => $opBpkad->id,
+                'validated_at' => $now,
+                'posted_at' => $now,
+            ]);
+
+            ImportRow::create([
+                'import_batch_id' => $batch->id,
+                'row_number' => 2,
+                'row_hash' => hash('sha256', 'sample-row'),
+                'raw_data' => ['opd_code' => '1.01.01', 'period_month' => '1', 'amount' => '45000000.00'],
+                'normalized_data' => ['opd_code' => '1.01.01', 'period_month' => 1, 'amount' => '45000000.00'],
+                'validation_status' => ImportRow::STATUS_VALID,
+                'is_duplicate' => false,
+                'created_at' => $now,
+            ]);
+
+            ImportApproval::create([
+                'import_batch_id' => $batch->id,
+                'reviewer_id' => $verifikator->id,
+                'decision' => 'APPROVED',
+                'notes' => 'Batch contoh simulasi terverifikasi dan diposting.',
+                'decided_at' => $now,
+            ]);
+        }
+
+        // 14. Refresh analytics materialized views & publish snapshots for 2024, 2025, 2026
         $analyticsService = app(AnalyticsService::class);
         $analyticsService->refreshMaterializedViews();
 
-        if (Publication::count() === 0) {
-            $pubService = app(PublicationService::class);
+        $pubService = app(PublicationService::class);
+        foreach ([2024, 2025, 2026] as $yr) {
+            $fy = $fiscalYears[$yr];
             $pub = $pubService->createDraftWithSnapshot([
-                'title' => 'Ringkasan Transparansi APBD & Realisasi TA 2026 (DATA SIMULASI)',
+                'title' => "Ringkasan Transparansi APBD & Realisasi Kota Tanjungpinang TA {$yr} (DATA SIMULASI)",
                 'publication_type' => 'ANNUAL_TRANSPARENCY',
-                'fiscal_year_id' => $fy2026->id,
+                'fiscal_year_id' => $fy->id,
                 'period_month' => 12,
-                'summary_notes' => 'Publikasi ringkasan APBD, pendapatan, belanja, dan kinerja serapan OPD berdasarkan data simulasi tervalidasi.',
+                'summary_notes' => "Publikasi ringkasan APBD, pendapatan, belanja, dan kinerja serapan OPD Kota Tanjungpinang TA {$yr} berdasarkan data simulasi tervalidasi.",
                 'methodology_notes' => 'Seluruh nilai merupakan DATA SIMULASI untuk pengujian sistem. Perhitungan menggunakan presisi NUMERIC(20,2) dan snapshot publikasi bersifat immutable.',
             ], $opBpkad);
+
+            $docContent = "Tahun Anggaran,OPD,Pagu,Realisasi\n";
+            foreach ($analyticsService->getOpdPerformance($yr) as $opdRow) {
+                $docContent .= "\"{$yr}\",\"{$opdRow['opd_name']}\",\"{$opdRow['budget_total']}\",\"{$opdRow['realization_total']}\"\n";
+            }
+            $docPath = "public-documents/ringkasan-apbd-tanjungpinang-{$yr}.csv";
+            Storage::disk('public')->put($docPath, $docContent);
+
+            PublicDocument::create([
+                'publication_id' => $pub->id,
+                'title' => "Lampiran Ringkasan APBD per OPD TA {$yr} (CSV)",
+                'description' => "Dokumen rekapitulasi anggaran dan realisasi per OPD TA {$yr}",
+                'file_path' => $docPath,
+                'original_filename' => "ringkasan-apbd-tanjungpinang-{$yr}.csv",
+                'mime_type' => 'text/csv',
+                'file_size' => strlen($docContent),
+            ]);
 
             $pubService->transition($pub, Publication::STATUS_SUBMITTED, $opBpkad);
             $pubService->transition($pub->fresh(), Publication::STATUS_APPROVED, $verifikator);
@@ -582,5 +700,6 @@ class SimulationSeeder extends Seeder
 
         SystemSetting::setValue('simulation_banner', ['enabled' => true, 'label' => 'DATA SIMULASI'], 'Menampilkan label DATA SIMULASI pada seluruh UI dan ekspor');
         SystemSetting::setValue('default_fiscal_year', ['year' => 2026], 'Tahun anggaran default dashboard');
+        SystemSetting::setValue('simulation_seed_version', ['version' => 2], 'Versi skema data simulasi seimbang Kota Tanjungpinang');
     }
 }

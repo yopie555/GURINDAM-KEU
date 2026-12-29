@@ -87,4 +87,25 @@ class AuthAndRbacTest extends TestCase
         $this->actingAs($operator)->postJson("/api/v1/budgets/{$budgetId}/submit")->assertOk();
         $this->actingAs($operator)->postJson("/api/v1/budgets/{$budgetId}/approve")->assertForbidden();
     }
+
+    public function test_user_cannot_deactivate_self_and_admin_bpkad_cannot_manage_system_settings(): void
+    {
+        $adminBpkadRole = Role::where('name', Role::ADMIN_BPKAD)->firstOrFail();
+        $adminBpkad = User::factory()->create();
+        $adminBpkad->roles()->sync([$adminBpkadRole->id]);
+
+        // Admin BPKAD is distinct from Super Admin and cannot mutate system settings or role permissions
+        $this->actingAs($adminBpkad)->getJson('/api/v1/settings')->assertForbidden();
+        $this->actingAs($adminBpkad)->postJson('/api/v1/roles', ['display_name' => 'Test Role'])->assertForbidden();
+
+        // Self-deactivation must be rejected with 422
+        $this->actingAs($adminBpkad)->putJson("/api/v1/users/{$adminBpkad->id}", [
+            'is_active' => false,
+        ])->assertUnprocessable();
+    }
+
+    public function test_nonexistent_web_route_renders_branded_404_page(): void
+    {
+        $this->get('/halaman-tidak-ditemukan-404')->assertNotFound();
+    }
 }

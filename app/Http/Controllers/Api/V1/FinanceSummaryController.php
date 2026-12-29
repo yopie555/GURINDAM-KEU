@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Analytics\Services\AnalyticsService;
+use App\Domain\Audit\Services\AuditLogger;
 use App\Domain\Financing\Models\FinancingDetail;
 use App\Domain\Master\Models\FiscalYear;
 use App\Domain\Revenue\Models\RevenueRealization;
@@ -12,6 +13,7 @@ use App\Support\ApiResponse;
 use App\Support\Money;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class FinanceSummaryController extends Controller
 {
@@ -30,6 +32,71 @@ class FinanceSummaryController extends Controller
             ->paginate($perPage);
 
         return ApiResponse::success($items, 'Daftar target pendapatan berhasil diambil');
+    }
+
+    public function storeRevenueTarget(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'fiscal_year_id' => ['required', 'uuid', 'exists:fiscal_years,id'],
+            'account_code_id' => ['required', 'uuid', 'exists:account_codes,id'],
+            'opd_id' => ['nullable', 'uuid', 'exists:opd,id'],
+            'amount' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        $target = RevenueTarget::updateOrCreate(
+            [
+                'fiscal_year_id' => $data['fiscal_year_id'],
+                'account_code_id' => $data['account_code_id'],
+                'opd_id' => $data['opd_id'] ?? null,
+            ],
+            ['amount' => Money::normalize($data['amount'])]
+        );
+
+        AuditLogger::log('REVENUE_TARGET_SAVED', 'RevenueTarget', $target->id, null, $target->toArray(), null, $request->user());
+        $this->analyticsService->invalidateCaches();
+
+        return ApiResponse::success($target, 'Target pendapatan berhasil disimpan', 201);
+    }
+
+    public function storeRevenueRealization(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'fiscal_year_id' => ['required', 'uuid', 'exists:fiscal_years,id'],
+            'account_code_id' => ['required', 'uuid', 'exists:account_codes,id'],
+            'opd_id' => ['nullable', 'uuid', 'exists:opd,id'],
+            'period_month' => ['required', 'integer', 'min:1', 'max:12'],
+            'amount' => ['required', 'numeric', 'min:0'],
+            'transaction_ref' => ['required', 'string', 'max:120'],
+        ]);
+
+        $fy = FiscalYear::findOrFail($data['fiscal_year_id']);
+        $exists = RevenueRealization::where('fiscal_year_id', $fy->id)
+            ->where('period_year', $fy->year)
+            ->where('period_month', $data['period_month'])
+            ->where('account_code_id', $data['account_code_id'])
+            ->where('transaction_ref', $data['transaction_ref'])
+            ->exists();
+
+        if ($exists) {
+            return ApiResponse::error('Duplikasi nomor referensi STS untuk periode dan rekening tersebut.', 422, [
+                'transaction_ref' => ['Nomor referensi transaksi sudah terdaftar.'],
+            ]);
+        }
+
+        $row = RevenueRealization::create([
+            'fiscal_year_id' => $fy->id,
+            'opd_id' => $data['opd_id'] ?? null,
+            'period_year' => $fy->year,
+            'period_month' => $data['period_month'],
+            'account_code_id' => $data['account_code_id'],
+            'amount' => Money::normalize($data['amount']),
+            'transaction_ref' => $data['transaction_ref'],
+        ]);
+
+        AuditLogger::log('REVENUE_REALIZATION_RECORDED', 'RevenueRealization', $row->id, null, $row->toArray(), null, $request->user());
+        $this->analyticsService->invalidateCaches($fy->year);
+
+        return ApiResponse::success($row, 'Realisasi pendapatan berhasil dicatat', 201);
     }
 
     public function revenueRealizations(Request $request): JsonResponse
@@ -121,5 +188,55 @@ class FinanceSummaryController extends Controller
                 'net_realization' => Money::sub($receiptReal, $expReal),
             ],
         ], 'Ringkasan pembiayaan berhasil diambil');
+    }
+
+    public function storeFinancing(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'fiscal_year_id' => ['required', 'uuid', 'exists:fiscal_years,id'],
+            'account_code_id' => ['required', 'uuid', 'exists:account_codes,id'],
+            'direction' => ['required', Rule::in([FinancingDetail::DIRECTION_RECEIPT, FinancingDetail::DIRECTION_EXPENDITURE])],
+            'budget_amount' => ['required', 'numeric', 'min:0'],
+            'realization_amount' => ['required', 'numeric', 'min:0'],
+            'period_month' => ['nullable', 'integer', 'min:1', 'max:12'],
+        ]);
+
+        $item = FinancingDetail::create([
+            'fiscal_year_id' => $data['fiscal_year_id'],
+            'account_code_id' => $data['account_code_id'],
+            'direction' => $data['direction'],
+            'budget_amount' => Money::normalize($data['budget_amount']),
+            'realization_amount' => Money::normalize($data['realization_amount']),
+            'period_month' => $data['period_month'] ?? null,
+        ]);
+
+        AuditLogger::log('FINANCING_CREATED', 'FinancingDetail', $item->id, null, $item->toArray(), null, $request->user());
+        $this->analyticsService->invalidateCaches();
+
+        return ApiResponse::success($item, 'Data pembiayaan berhasil ditambahkan', 201);
+    }
+
+    public function updateFinancing(Request $request, FinancingDetail $financingDetail): JsonResponse
+    {
+        $data = $request->validate([
+            'direction' => ['sometimes', Rule::in([FinancingDetail::DIRECTION_RECEIPT, FinancingDetail::DIRECTION_EXPENDITURE])],
+            'budget_amount' => ['sometimes', 'numeric', 'min:0'],
+            'realization_amount' => ['sometimes', 'numeric', 'min:0'],
+            'period_month' => ['nullable', 'integer', 'min:1', 'max:12'],
+        ]);
+
+        $before = $financingDetail->toArray();
+        if (isset($data['budget_amount'])) {
+            $data['budget_amount'] = Money::normalize($data['budget_amount']);
+        }
+        if (isset($data['realization_amount'])) {
+            $data['realization_amount'] = Money::normalize($data['realization_amount']);
+        }
+
+        $financingDetail->update($data);
+        AuditLogger::log('FINANCING_UPDATED', 'FinancingDetail', $financingDetail->id, $before, $financingDetail->toArray(), null, $request->user());
+        $this->analyticsService->invalidateCaches();
+
+        return ApiResponse::success($financingDetail, 'Data pembiayaan berhasil diperbarui');
     }
 }

@@ -271,6 +271,22 @@ class MasterDataController extends Controller
         return ApiResponse::success($program, 'Program berhasil ditambahkan', 201);
     }
 
+    public function updateProgram(Request $request, Program $program): JsonResponse
+    {
+        $data = $request->validate([
+            'opd_id' => ['nullable', 'uuid', 'exists:opd,id'],
+            'code' => ['sometimes', 'string', 'max:64'],
+            'name' => ['sometimes', 'string', 'max:255'],
+            'is_active' => ['boolean'],
+        ]);
+
+        $before = $program->toArray();
+        $program->update($data);
+        AuditLogger::log('PROGRAM_UPDATED', 'Program', $program->id, $before, $program->toArray(), null, $request->user());
+
+        return ApiResponse::success($program, 'Program berhasil diperbarui');
+    }
+
     public function indexActivities(Request $request): JsonResponse
     {
         $perPage = min(max($request->integer('per_page', 30), 1), 100);
@@ -311,6 +327,21 @@ class MasterDataController extends Controller
         return ApiResponse::success($activity, 'Kegiatan berhasil ditambahkan', 201);
     }
 
+    public function updateActivity(Request $request, Activity $activity): JsonResponse
+    {
+        $data = $request->validate([
+            'code' => ['sometimes', 'string', 'max:64'],
+            'name' => ['sometimes', 'string', 'max:255'],
+            'is_active' => ['boolean'],
+        ]);
+
+        $before = $activity->toArray();
+        $activity->update($data);
+        AuditLogger::log('ACTIVITY_UPDATED', 'Activity', $activity->id, $before, $activity->toArray(), null, $request->user());
+
+        return ApiResponse::success($activity, 'Kegiatan berhasil diperbarui');
+    }
+
     public function indexSubActivities(Request $request): JsonResponse
     {
         $perPage = min(max($request->integer('per_page', 30), 1), 100);
@@ -349,5 +380,20 @@ class MasterDataController extends Controller
         AuditLogger::log('SUB_ACTIVITY_CREATED', 'SubActivity', $subActivity->id, null, $subActivity->toArray(), null, $request->user());
 
         return ApiResponse::success($subActivity, 'Subkegiatan berhasil ditambahkan', 201);
+    }
+
+    public function updateSubActivity(Request $request, SubActivity $subActivity): JsonResponse
+    {
+        $data = $request->validate([
+            'code' => ['sometimes', 'string', 'max:64'],
+            'name' => ['sometimes', 'string', 'max:255'],
+            'is_active' => ['boolean'],
+        ]);
+
+        $before = $subActivity->toArray();
+        $subActivity->update($data);
+        AuditLogger::log('SUB_ACTIVITY_UPDATED', 'SubActivity', $subActivity->id, $before, $subActivity->toArray(), null, $request->user());
+
+        return ApiResponse::success($subActivity, 'Subkegiatan berhasil diperbarui');
     }
 }

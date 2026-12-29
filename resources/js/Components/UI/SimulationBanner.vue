@@ -9,25 +9,25 @@ defineProps({
 <template>
     <div
         v-if="compact"
-        class="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900"
+        class="inline-flex items-center gap-1.5 rounded-full border border-[#D4A72C] bg-[#F7F1DE] px-3 py-1 text-xs font-bold text-[#0B1F3A]"
     >
-        <AlertTriangle class="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
+        <AlertTriangle class="h-3.5 w-3.5 text-[#9c7610]" aria-hidden="true" />
         <span>DATA SIMULASI</span>
     </div>
     <div
         v-else
         role="note"
-        class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50/90 px-4 py-2 text-xs text-amber-950"
+        class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D4A72C]/70 bg-[#F7F1DE] px-4 py-2.5 text-[13px] text-[#0B1F3A] shadow-2xs"
     >
-        <div class="flex items-center gap-2">
-            <AlertTriangle class="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+        <div class="flex items-center gap-2.5">
+            <AlertTriangle class="h-4 w-4 shrink-0 text-[#9c7610]" aria-hidden="true" />
             <span>
-                <strong class="font-semibold">DATA SIMULASI:</strong>
-                Angka anggaran, realisasi, dan entitas OPD pada lingkungan ini adalah data dummy pengembangan, bukan data resmi Pemda.
+                <strong class="font-bold">DATA SIMULASI:</strong>
+                Angka anggaran, realisasi, dan entitas OPD pada lingkungan ini adalah data simulasi pengembangan Pemerintah Kota Tanjungpinang.
             </span>
         </div>
-        <span class="rounded bg-amber-200/80 px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wide text-amber-900">
-            SIMULATED
+        <span class="rounded-md border border-[#D4A72C] bg-[#D4A72C]/25 px-2.5 py-0.5 font-mono text-xs font-bold uppercase tracking-wide text-[#0B1F3A]">
+            SIMULASI
         </span>
     </div>
 </template>

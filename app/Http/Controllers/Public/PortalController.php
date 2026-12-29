@@ -20,7 +20,7 @@ class PortalController extends Controller
         $selectedYear = $request->filled('year') ? $request->integer('year') : ($years[0] ?? 2026);
 
         $publication = $this->publicationService->getLatestPublished($selectedYear);
-        if (! $publication) {
+        if (! $publication && ! $request->filled('year')) {
             $publication = $this->publicationService->getLatestPublished();
         }
 
@@ -28,13 +28,14 @@ class PortalController extends Controller
 
         $publishedReports = Publication::published()
             ->with(['fiscalYear:id,year,name', 'documents:id,publication_id,title,description,original_filename,mime_type,file_size,published_at'])
+            ->whereHas('fiscalYear', fn ($q) => $q->where('year', $selectedYear))
             ->orderByDesc('published_at')
             ->limit(12)
             ->get();
 
         return Inertia::render('Public/Overview', [
             'years' => $years,
-            'selectedYear' => $publication?->fiscalYear?->year ?? $selectedYear,
+            'selectedYear' => $selectedYear,
             'publication' => $publication ? [
                 'id' => $publication->id,
                 'title' => $publication->title,
@@ -43,7 +44,7 @@ class PortalController extends Controller
                 'period_month' => $publication->period_month,
                 'summary_notes' => $publication->summary_notes,
                 'methodology_notes' => $publication->methodology_notes,
-                'published_at' => $publication->published_at?->toIso8601String(),
+                'published_at' => $publication->published_at?->setTimezone('Asia/Jakarta')->toIso8601String(),
                 'documents' => $publication->documents,
             ] : null,
             'overview' => $items->get('OVERVIEW')?->payload,

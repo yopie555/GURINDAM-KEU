@@ -46,8 +46,9 @@ class RbacSeeder extends Seeder
 
             // Audit & Admin
             ['name' => 'audit.view', 'group_name' => 'admin', 'description' => 'Melihat jejak audit sistem'],
-            ['name' => 'user.manage', 'group_name' => 'admin', 'description' => 'Mengelola pengguna, peran, dan cakupan OPD'],
-            ['name' => 'settings.manage', 'group_name' => 'admin', 'description' => 'Mengelola pengaturan sistem'],
+            ['name' => 'user.manage', 'group_name' => 'admin', 'description' => 'Mengelola pengguna dan cakupan OPD'],
+            ['name' => 'roles.manage', 'group_name' => 'admin', 'description' => 'Mengelola definisi peran dan matriks permission (khusus Super Admin)'],
+            ['name' => 'settings.manage', 'group_name' => 'admin', 'description' => 'Mengelola pengaturan sistem inti (khusus Super Admin)'],
         ];
 
         $permModels = [];
@@ -61,21 +62,21 @@ class RbacSeeder extends Seeder
         $rolesConfig = [
             Role::SUPER_ADMIN => [
                 'display_name' => 'Super Admin',
-                'description' => 'Konfigurasi sistem dan administrasi tertinggi',
+                'description' => 'Konfigurasi sistem tertinggi, matriks peran, dan administrasi infrastruktur',
                 'permissions' => array_keys($permModels),
             ],
             Role::ADMIN_BPKAD => [
                 'display_name' => 'Admin BPKAD',
-                'description' => 'Administrasi data keuangan dan pengguna operasional',
+                'description' => 'Administrasi data keuangan, verifikasi, publikasi, dan pengguna operasional OPD/BPKAD',
                 'permissions' => [
-                    'dashboard.view', 'analytics.view', 'analytics.refresh',
+                    'dashboard.view', 'analytics.view',
                     'master.view', 'master.manage',
                     'budget.view', 'budget.manage', 'budget.approve',
                     'realization.view', 'realization.manage', 'realization.approve',
                     'import.view', 'import.upload', 'import.approve',
                     'publication.view', 'publication.manage', 'publication.approve',
                     'report.view', 'report.export',
-                    'audit.view', 'user.manage', 'settings.manage',
+                    'audit.view', 'user.manage',
                 ],
             ],
             Role::OPERATOR_BPKAD => [
