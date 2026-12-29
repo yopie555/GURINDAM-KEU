@@ -1,0 +1,16 @@
+.git
+.github
+.env
+.env.*
+!.env.example
+node_modules
+vendor
+public/build
+public/storage
+storage/logs/*.log
+storage/app/private/*
+storage/app/public/*
+storage/backups
+database/database.sqlite
+tests
+.phpunit.result.cache
